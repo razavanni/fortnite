@@ -47,50 +47,59 @@ import { API_BASE, Api, errorMessage } from '../api';
     }
 
     @if (api.adminPassword()) {
-    <section class="mt-8 max-w-2xl rounded-lg bg-white/5 p-5">
-      <h2 class="mb-3 font-bold">{{ api.locker() ? 'Re-import' : 'Import' }} from Epic Games</h2>
-      <ol class="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-300">
-        <li>
-          <a
-            [href]="loginUrl"
-            target="_blank"
-            rel="noopener"
-            class="text-yellow-300 underline"
-            >Log in with Epic Games</a
-          >
-          — a page with some JSON opens.
-        </li>
-        <li>
-          Copy the <code>authorizationCode</code> value (or just the whole page) and paste it here.
-        </li>
-      </ol>
-      <form
-        class="flex gap-2"
-        (submit)="$event.preventDefault(); submit(code.value); code.value = ''"
-      >
-        <input
-          #code
-          class="flex-1 rounded-md bg-white/10 px-3 py-2 text-sm"
-          placeholder="Authorization code"
-          aria-label="Authorization code"
-          autocomplete="off"
-        />
-        <button
-          class="rounded-md bg-yellow-300 px-4 py-2 text-sm font-bold text-black disabled:opacity-50"
-          [disabled]="busy()"
+      <section class="mt-8 max-w-2xl rounded-lg bg-white/5 p-5">
+        <h2 class="mb-3 font-bold">{{ api.locker() ? 'Re-import' : 'Import' }} from Epic Games</h2>
+        <ol class="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-300">
+          <li>
+            <a [href]="loginUrl" target="_blank" rel="noopener" class="text-yellow-300 underline"
+              >Log in with Epic Games</a
+            >
+            — a page with some JSON opens.
+          </li>
+          <li>
+            Copy the <code>authorizationCode</code> value (or just the whole page) and paste it
+            here.
+          </li>
+        </ol>
+        <form
+          class="flex flex-wrap gap-2"
+          (submit)="$event.preventDefault(); submit(code.value); code.value = ''"
         >
-          {{ busy() ? 'Importing…' : 'Import' }}
-        </button>
-      </form>
-      @if (error()) {
-        <p class="mt-3 text-sm text-red-400">{{ error() }}</p>
-      }
-      <p class="mt-4 text-xs text-slate-500">
-        The code is single-use and expires after a few minutes. The server swaps it for a token,
-        reads your Battle Royale locker and sprite mastery, saves them to the database and revokes
-        the token right away. This uses Epic's unofficial Fortnite login, not a public API.
-      </p>
-    </section>
+          <label
+            class="mb-2 flex w-full gap-2 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-200"
+          >
+            <!-- required: the browser blocks the submit until it's ticked -->
+            <input type="checkbox" required class="mt-0.5 shrink-0" />
+            <span>
+              <strong>Use at your own risk.</strong> The code gives this server full access to your
+              Epic account until the token is revoked. This uses Epic's unofficial login, which may
+              break or go against Epic's terms of service, and could get your account flagged. No
+              warranty; I'm not responsible for anything that happens to your account.
+            </span>
+          </label>
+          <input
+            #code
+            class="flex-1 rounded-md bg-white/10 px-3 py-2 text-sm"
+            placeholder="Authorization code"
+            aria-label="Authorization code"
+            autocomplete="off"
+          />
+          <button
+            class="rounded-md bg-yellow-300 px-4 py-2 text-sm font-bold text-black disabled:opacity-50"
+            [disabled]="busy()"
+          >
+            {{ busy() ? 'Importing…' : 'Import' }}
+          </button>
+        </form>
+        @if (error()) {
+          <p class="mt-3 text-sm text-red-400">{{ error() }}</p>
+        }
+        <p class="mt-4 text-xs text-slate-500">
+          The code is single-use and expires after a few minutes. The server swaps it for a token,
+          reads your Battle Royale locker and sprite mastery, saves them to the database and revokes
+          the token right away. This uses Epic's unofficial Fortnite login, not a public API.
+        </p>
+      </section>
     }
   `,
 })

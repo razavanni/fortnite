@@ -85,3 +85,7 @@ Epic doesn't offer a public OAuth scope for Fortnite inventories, so this uses t
 3. The owned cosmetic ids and sprite mastery are saved to the database. Tokens are never stored.
 
 The code gives full access to the Epic account, which is why only the admin can import. This isn't an official API and may break, or go against Epic's terms, at any time. Only Battle Royale cosmetics (the `athena` profile) are imported.
+
+### ⚠️ Use at your own risk
+
+Sending your authorization code to this server is **entirely at your own risk**. Until the token is revoked, whoever runs the server could use it to act on your Epic account. Using Epic's unofficial login may go against Epic's terms of service and could get the account flagged or banned. This project comes with no warranty, and the author isn't responsible for anything that happens to your account. Only send a code to a server you run yourself or fully trust. The import form makes you tick a checkbox confirming this before it sends anything.
