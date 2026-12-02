@@ -1,0 +1,16 @@
+<header class="sticky top-0 z-10 border-b border-white/10 bg-slate-950/90 backdrop-blur">
+  <nav class="mx-auto flex max-w-7xl items-center gap-1 overflow-x-auto px-4 py-3">
+    <span class="mr-4 text-lg font-black tracking-tight text-yellow-300">LOCKER</span>
+    @for (link of links; track link.path) {
+      <a
+        [routerLink]="link.path"
+        routerLinkActive="bg-white/10 text-white"
+        class="rounded-md px-3 py-1.5 text-sm whitespace-nowrap text-slate-300 hover:bg-white/5"
+        >{{ link.label }}</a
+      >
+    }
+  </nav>
+</header>
+<main class="mx-auto max-w-7xl px-4 py-6">
+  <router-outlet />
+</main>
