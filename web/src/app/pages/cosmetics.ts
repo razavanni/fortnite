@@ -107,10 +107,10 @@ export default class Cosmetics {
   protected owned = this.api.owned;
 
   protected types = computed(() =>
-    [...new Set(this.api.cosmetics.value().map((c) => c.typeName))].sort(),
+    [...new Set(this.api.cosmeticList().map((c) => c.typeName))].sort(),
   );
   protected rarities = computed(() =>
-    [...new Set(this.api.cosmetics.value().map((c) => c.rarityName))].sort(),
+    [...new Set(this.api.cosmeticList().map((c) => c.rarityName))].sort(),
   );
 
   protected filtered = computed(() => {
@@ -122,8 +122,8 @@ export default class Cosmetics {
       this.owned(),
     ];
     const byOwned = !!this.api.locker() && ownedFilter !== 'all';
-    return this.api.cosmetics
-      .value()
+    return this.api
+      .cosmeticList()
       .filter(
         (c) =>
           (!q || c.name.toLowerCase().includes(q)) &&

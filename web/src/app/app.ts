@@ -14,5 +14,6 @@ export class App {
     { path: '/locker', label: 'My Locker' },
     { path: '/stats', label: 'Stats' },
     { path: '/news', label: 'News' },
+    { path: '/admin', label: 'Admin' },
   ];
 }

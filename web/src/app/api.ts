@@ -1,4 +1,9 @@
-import { HttpClient, HttpErrorResponse, httpResource } from '@angular/common/http';
+import {
+  HttpClient,
+  HttpErrorResponse,
+  type HttpInterceptorFn,
+  httpResource,
+} from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
@@ -37,9 +42,38 @@ export interface Shop {
 export interface Locker {
   displayName: string;
   owned: string[];
+  importedAt: string;
 }
 
-const LOCKER_KEY = 'locker';
+export interface Sprite {
+  id: string;
+  season: number;
+  code: string;
+  variant: string;
+  name: string | null;
+  variantName: string | null;
+  found: boolean;
+  mastered: boolean;
+  imageVersion: number | null;
+}
+
+// Set at build time for GitHub Pages (ng build --define "API_URL='https://…'"); empty in dev, where the proxy serves /api.
+declare const API_URL: string | undefined;
+export const API_BASE = typeof API_URL === 'string' ? API_URL.replace(/\/$/, '') : '';
+
+const ADMIN_KEY = 'adminPassword';
+
+/** Points /api calls at the API host and sends the admin password when logged in. */
+export const apiInterceptor: HttpInterceptorFn = (req, next) => {
+  if (!req.url.startsWith('/api/')) return next(req);
+  const password = inject(Api).adminPassword();
+  return next(
+    req.clone({
+      url: API_BASE + req.url,
+      setHeaders: password ? { Authorization: `Bearer ${password}` } : {},
+    }),
+  );
+};
 
 @Injectable({ providedIn: 'root' })
 export class Api {
@@ -47,32 +81,52 @@ export class Api {
 
   // Root service, so the 5 MB cosmetics list is fetched once per page load and shared.
   readonly cosmetics = httpResource<Cosmetic[]>(() => '/api/cosmetics', { defaultValue: [] });
+  /** value() throws while the resource is in an error state, so read this instead */
+  readonly cosmeticList = computed(() => (this.cosmetics.hasValue() ? this.cosmetics.value() : []));
 
-  readonly locker = signal<Locker | null>(readLocker());
+  readonly lockerResource = httpResource<Locker | null>(() => '/api/locker');
+  readonly locker = computed(() =>
+    this.lockerResource.hasValue() ? this.lockerResource.value() : null,
+  );
   readonly owned = computed(() => new Set(this.locker()?.owned ?? []));
 
+  readonly adminPassword = signal(readStorage(ADMIN_KEY));
+
   async importLocker(code: string) {
-    const locker = await firstValueFrom(this.http.post<Locker>('/api/locker', { code }));
-    this.locker.set(locker);
-    try {
-      localStorage.setItem(LOCKER_KEY, JSON.stringify(locker));
-    } catch {}
+    await firstValueFrom(this.http.post<Locker>('/api/locker', { code }));
+    this.lockerResource.reload();
   }
 
-  forgetLocker() {
-    this.locker.set(null);
+  async login(password: string) {
+    this.adminPassword.set(password);
     try {
-      localStorage.removeItem(LOCKER_KEY);
-    } catch {}
+      await firstValueFrom(this.http.get('/api/admin'));
+      writeStorage(ADMIN_KEY, password);
+    } catch (err) {
+      this.adminPassword.set('');
+      throw err;
+    }
+  }
+
+  logout() {
+    this.adminPassword.set('');
+    writeStorage(ADMIN_KEY, '');
   }
 }
 
-function readLocker(): Locker | null {
+function readStorage(key: string) {
   try {
-    return JSON.parse(localStorage.getItem(LOCKER_KEY) ?? 'null');
+    return localStorage.getItem(key) ?? '';
   } catch {
-    return null;
+    return '';
   }
+}
+
+function writeStorage(key: string, value: string) {
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {}
 }
 
 export function errorMessage(err: unknown): string {
@@ -100,4 +154,5 @@ const RARITY: Record<string, string> = {
   slurp: 'from-cyan-400 to-blue-700',
 };
 
-export const rarityClass = (rarity: string | null) => RARITY[rarity ?? ''] ?? 'from-slate-600 to-slate-800';
+export const rarityClass = (rarity: string | null) =>
+  RARITY[rarity ?? ''] ?? 'from-slate-600 to-slate-800';

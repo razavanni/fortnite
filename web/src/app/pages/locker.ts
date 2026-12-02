@@ -1,9 +1,10 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
-import { Api, errorMessage } from '../api';
+import { API_BASE, Api, errorMessage } from '../api';
 
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, DatePipe],
   template: `
     <h1 class="mb-6 text-2xl font-black">My Locker</h1>
 
@@ -11,7 +12,7 @@ import { Api, errorMessage } from '../api';
       <div class="mb-6 flex flex-wrap items-center gap-3">
         <p class="mr-auto">
           Imported locker of <strong>{{ locker.displayName }}</strong> ·
-          {{ ownedCount() }} cosmetics
+          {{ ownedCount() }} cosmetics · updated {{ locker.importedAt | date: 'medium' }}
         </p>
         <a
           routerLink="/cosmetics"
@@ -27,9 +28,6 @@ import { Api, errorMessage } from '../api';
         >
           Browse missing
         </a>
-        <button class="rounded-md bg-white/10 px-3 py-2 text-sm" (click)="api.forgetLocker()">
-          Forget
-        </button>
       </div>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         @for (t of progress(); track t.type) {
@@ -44,14 +42,17 @@ import { Api, errorMessage } from '../api';
           </div>
         }
       </div>
+    } @else if (!api.lockerResource.isLoading()) {
+      <p class="text-slate-400">No locker imported yet.</p>
     }
 
+    @if (api.adminPassword()) {
     <section class="mt-8 max-w-2xl rounded-lg bg-white/5 p-5">
       <h2 class="mb-3 font-bold">{{ api.locker() ? 'Re-import' : 'Import' }} from Epic Games</h2>
       <ol class="mb-4 list-decimal space-y-1 pl-5 text-sm text-slate-300">
         <li>
           <a
-            href="/api/locker/login"
+            [href]="loginUrl"
             target="_blank"
             rel="noopener"
             class="text-yellow-300 underline"
@@ -86,23 +87,24 @@ import { Api, errorMessage } from '../api';
       }
       <p class="mt-4 text-xs text-slate-500">
         The code is single-use and expires after a few minutes. The server swaps it for a token,
-        reads your Battle Royale locker, and revokes the token right away. Only the list of owned
-        item ids is kept, in this browser. This uses Epic's unofficial Fortnite login, not a public
-        API.
+        reads your Battle Royale locker and sprite mastery, saves them to the database and revokes
+        the token right away. This uses Epic's unofficial Fortnite login, not a public API.
       </p>
     </section>
+    }
   `,
 })
 export default class LockerPage {
   protected api = inject(Api);
   protected busy = signal(false);
   protected error = signal('');
+  protected loginUrl = API_BASE + '/api/locker/login';
 
   /** Owned / total per cosmetic type, for the ids fortnite-api knows about. */
   protected progress = computed(() => {
     const owned = this.api.owned();
     const byType = new Map<string, { type: string; owned: number; total: number }>();
-    for (const c of this.api.cosmetics.value()) {
+    for (const c of this.api.cosmeticList()) {
       const t = byType.get(c.typeName) ?? { type: c.typeName, owned: 0, total: 0 };
       t.total++;
       if (owned.has(c.id)) t.owned++;

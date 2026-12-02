@@ -7,5 +7,6 @@ export const routes: Routes = [
   { path: 'locker', title: 'My Locker', loadComponent: () => import('./pages/locker') },
   { path: 'stats', title: 'Player Stats', loadComponent: () => import('./pages/stats') },
   { path: 'news', title: 'News', loadComponent: () => import('./pages/news') },
+  { path: 'admin', title: 'Admin', loadComponent: () => import('./pages/admin') },
   { path: '**', redirectTo: 'shop' },
 ];
