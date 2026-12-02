@@ -12,6 +12,7 @@ export class App {
     { path: '/shop', label: 'Item Shop' },
     { path: '/cosmetics', label: 'Cosmetics' },
     { path: '/locker', label: 'My Locker' },
+    { path: '/sprites', label: 'Sprites' },
     { path: '/stats', label: 'Stats' },
     { path: '/news', label: 'News' },
     { path: '/admin', label: 'Admin' },
