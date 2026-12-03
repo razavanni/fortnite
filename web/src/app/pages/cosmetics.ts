@@ -1,5 +1,6 @@
 import { Component, computed, inject, input, linkedSignal, signal } from '@angular/core';
 import { Api, rarityClass } from '../api';
+import { LocalData } from '../local-data';
 
 const PAGE = 120;
 
@@ -33,7 +34,7 @@ const PAGE = 120;
           <option [value]="r">{{ r }}</option>
         }
       </select>
-      @if (api.locker()) {
+      @if (data.locker()) {
         <select
           class="rounded-md bg-slate-800 px-3 py-2 text-sm"
           aria-label="Owned"
@@ -55,7 +56,7 @@ const PAGE = 120;
       <p class="mb-3 text-sm text-slate-400">{{ filtered().length }} items</p>
       <div class="grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-8">
         @for (c of filtered().slice(0, limit()); track c.id) {
-          @let missing = !!api.locker() && !owned().has(c.id);
+          @let missing = !!data.locker() && !owned().has(c.id);
           <div
             class="relative overflow-hidden rounded-lg bg-linear-to-b {{ rarityClass(c.rarity) }}"
             [class.grayscale]="missing"
@@ -93,6 +94,7 @@ const PAGE = 120;
 })
 export default class Cosmetics {
   protected api = inject(Api);
+  protected data = inject(LocalData);
   protected rarityClass = rarityClass;
   protected PAGE = PAGE;
 
@@ -104,7 +106,7 @@ export default class Cosmetics {
   protected rarity = signal('');
   protected ownedFilter = linkedSignal(() => this.ownedParam() ?? 'all');
   protected limit = signal(PAGE);
-  protected owned = this.api.owned;
+  protected owned = this.data.owned;
 
   protected types = computed(() =>
     [...new Set(this.api.cosmeticList().map((c) => c.typeName))].sort(),
@@ -121,7 +123,7 @@ export default class Cosmetics {
       this.ownedFilter(),
       this.owned(),
     ];
-    const byOwned = !!this.api.locker() && ownedFilter !== 'all';
+    const byOwned = !!this.data.locker() && ownedFilter !== 'all';
     return this.api
       .cosmeticList()
       .filter(

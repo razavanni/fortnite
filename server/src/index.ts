@@ -1,7 +1,5 @@
 import compression from 'compression';
-import express, { type ErrorRequestHandler, type RequestHandler } from 'express';
-import { createHash, timingSafeEqual } from 'node:crypto';
-import * as db from './db.ts';
+import express, { type ErrorRequestHandler } from 'express';
 import { LOGIN_URL, importLocker } from './epic.ts';
 import { HttpError, cached, fnApi } from './fortnite-api.ts';
 
@@ -15,8 +13,8 @@ app.use((req, res, next) => {
   if (origin && ALLOWED_ORIGINS.includes(origin)) {
     res.set({
       'Access-Control-Allow-Origin': origin,
-      'Access-Control-Allow-Headers': 'Authorization, Content-Type',
-      'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE',
+      'Access-Control-Allow-Headers': 'Content-Type',
+      'Access-Control-Allow-Methods': 'GET, POST',
       Vary: 'Origin',
     });
   }
@@ -25,15 +23,6 @@ app.use((req, res, next) => {
 });
 app.use(compression());
 app.use(express.json());
-
-const sha256 = (s: string) => createHash('sha256').update(s).digest();
-const requireAdmin: RequestHandler = (req, _res, next) => {
-  const password = process.env.ADMIN_PASSWORD;
-  if (!password) throw new HttpError(503, 'ADMIN_PASSWORD is not set on the server');
-  const given = req.headers.authorization?.replace(/^Bearer /, '') ?? '';
-  if (!timingSafeEqual(sha256(given), sha256(password))) throw new HttpError(401, 'Wrong admin password');
-  next();
-};
 
 app.get('/api/cosmetics', async (_req, res) => {
   res.json(
@@ -118,78 +107,11 @@ app.get('/api/stats', async (req, res) => {
 
 app.get('/api/locker/login', (_req, res) => res.redirect(LOGIN_URL));
 
-app.get('/api/locker', async (_req, res) => {
-  res.json(await db.getLocker());
-});
-
-app.post('/api/locker', requireAdmin, async (req, res) => {
+// stateless: the site keeps the result in the browser's localStorage
+app.post('/api/locker', async (req, res) => {
   const code = String(req.body?.code ?? '').trim();
   if (!/^[A-Za-z0-9]{16,64}$/.test(code)) throw new HttpError(400, 'That does not look like an authorization code');
-  const { accountId, displayName, owned, sprites } = await importLocker(code);
-  await db.saveImport(accountId, displayName, owned, sprites);
-  res.json(await db.getLocker());
-});
-
-app.get('/api/admin', requireAdmin, (_req, res) => {
-  res.json({ ok: true });
-});
-
-app.get('/api/sprites', async (_req, res) => {
-  res.json(await db.listSprites());
-});
-
-const optionalText = (v: unknown, max: number) => {
-  if (v === undefined || v === null) return v;
-  if (typeof v !== 'string' || v.length > max) throw new HttpError(400, `Expected text up to ${max} characters`);
-  return v.trim() || null;
-};
-const optionalBool = (v: unknown) => {
-  if (v !== undefined && typeof v !== 'boolean') throw new HttpError(400, 'Expected true or false');
-  return v;
-};
-
-app.post('/api/sprites', requireAdmin, async (req, res) => {
-  const season = Number(req.body?.season);
-  const code = String(req.body?.code ?? '').trim().toLowerCase();
-  const variant = String(req.body?.variant ?? '').trim();
-  if (!Number.isInteger(season) || season < 1 || !/^[a-z0-9]{1,60}$/.test(code) || !/^\d{0,2}$/.test(variant)) {
-    throw new HttpError(400, 'Need a season number, a code (a-z, 0-9) and an optional 2-digit variant');
-  }
-  const id = `s${season}_${code}${variant && '_' + variant}`;
-  await db.createSprite({ id, season, code, variant });
-  res.status(201).json({ id });
-});
-
-app.patch('/api/sprites/:id', requireAdmin, async (req, res) => {
-  const b = req.body ?? {};
-  await db.updateSprite(String(req.params.id), {
-    name: optionalText(b.name, 200),
-    variantName: optionalText(b.variantName, 50),
-    found: optionalBool(b.found),
-    mastered: optionalBool(b.mastered),
-  });
-  res.sendStatus(204);
-});
-
-app.delete('/api/sprites/:id', requireAdmin, async (req, res) => {
-  await db.deleteSprite(String(req.params.id));
-  res.sendStatus(204);
-});
-
-// no SVG: it can carry scripts
-const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
-app.put('/api/sprites/:id/image', requireAdmin, express.raw({ type: IMAGE_TYPES, limit: '2mb' }), async (req, res) => {
-  if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Send a PNG, JPEG, WebP or GIF up to 2 MB');
-  await db.setSpriteImage(String(req.params.id), req.body, req.headers['content-type']!);
-  res.sendStatus(204);
-});
-
-app.get('/api/sprites/:id/image', async (req, res) => {
-  const img = await db.getSpriteImage(String(req.params.id));
-  if (!img) throw new HttpError(404, 'No image');
-  // the page links images with ?v=<upload time>, so they can be cached forever
-  res.set({ 'Content-Type': img.image_type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' });
-  res.send(img.image);
+  res.json(await importLocker(code));
 });
 
 app.use(((err, _req, res, _next) => {

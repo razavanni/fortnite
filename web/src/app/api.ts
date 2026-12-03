@@ -4,11 +4,12 @@ import {
   type HttpInterceptorFn,
   httpResource,
 } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
+import { Injectable, computed, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
+import { LocalData, type LockerImport } from './local-data';
 
 export interface Cosmetic {
-  id: string; // lowercased, matches Locker.owned
+  id: string; // lowercased, matches Locker.owned in local-data.ts
   name: string;
   description: string;
   type: string;
@@ -39,98 +40,38 @@ export interface Shop {
   entries: ShopEntry[];
 }
 
-export interface Locker {
-  displayName: string;
-  owned: string[];
-  importedAt: string;
-}
-
-export interface Sprite {
-  id: string;
-  season: number;
-  code: string;
-  variant: string;
-  name: string | null;
-  variantName: string | null;
-  found: boolean;
-  mastered: boolean;
-  imageVersion: number | null;
-}
-
 // Set at build time for GitHub Pages (ng build --define "API_URL='https://…'"); empty in dev, where the proxy serves /api.
 declare const API_URL: string | undefined;
 export const API_BASE = typeof API_URL === 'string' ? API_URL.replace(/\/$/, '') : '';
 
-const ADMIN_KEY = 'adminPassword';
-
-/** Points /api calls at the API host and sends the admin password when logged in. */
-export const apiInterceptor: HttpInterceptorFn = (req, next) => {
-  if (!req.url.startsWith('/api/')) return next(req);
-  const password = inject(Api).adminPassword();
-  return next(
-    req.clone({
-      url: API_BASE + req.url,
-      setHeaders: password ? { Authorization: `Bearer ${password}` } : {},
-    }),
-  );
-};
+/** Points /api calls at the API host. */
+export const apiInterceptor: HttpInterceptorFn = (req, next) =>
+  next(req.url.startsWith('/api/') ? req.clone({ url: API_BASE + req.url }) : req);
 
 @Injectable({ providedIn: 'root' })
 export class Api {
   private http = inject(HttpClient);
+  private data = inject(LocalData);
 
   // Root service, so the 5 MB cosmetics list is fetched once per page load and shared.
   readonly cosmetics = httpResource<Cosmetic[]>(() => '/api/cosmetics', { defaultValue: [] });
   /** value() throws while the resource is in an error state, so read this instead */
   readonly cosmeticList = computed(() => (this.cosmetics.hasValue() ? this.cosmetics.value() : []));
 
-  readonly lockerResource = httpResource<Locker | null>(() => '/api/locker');
-  readonly locker = computed(() =>
-    this.lockerResource.hasValue() ? this.lockerResource.value() : null,
-  );
-  readonly owned = computed(() => new Set(this.locker()?.owned ?? []));
-
-  readonly adminPassword = signal(readStorage(ADMIN_KEY));
-
+  /** The API reads the Epic profile and returns it; nothing is stored server-side. */
   async importLocker(code: string) {
-    await firstValueFrom(this.http.post<Locker>('/api/locker', { code }));
-    this.lockerResource.reload();
+    this.data.saveImport(
+      await firstValueFrom(this.http.post<LockerImport>('/api/locker', { code })),
+    );
   }
-
-  async login(password: string) {
-    this.adminPassword.set(password);
-    try {
-      await firstValueFrom(this.http.get('/api/admin'));
-      writeStorage(ADMIN_KEY, password);
-    } catch (err) {
-      this.adminPassword.set('');
-      throw err;
-    }
-  }
-
-  logout() {
-    this.adminPassword.set('');
-    writeStorage(ADMIN_KEY, '');
-  }
-}
-
-function readStorage(key: string) {
-  try {
-    return localStorage.getItem(key) ?? '';
-  } catch {
-    return '';
-  }
-}
-
-function writeStorage(key: string, value: string) {
-  try {
-    if (value) localStorage.setItem(key, value);
-    else localStorage.removeItem(key);
-  } catch {}
 }
 
 export function errorMessage(err: unknown): string {
   if (err instanceof HttpErrorResponse) return err.error?.error ?? err.message;
+  if (err instanceof DOMException && err.name === 'QuotaExceededError') {
+    return "This browser's storage is full. Try a smaller image or delete some.";
+  }
+  if (err instanceof Error) return err.message;
   return String(err ?? 'Something went wrong');
 }
 

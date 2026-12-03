@@ -15,6 +15,5 @@ export class App {
     { path: '/sprites', label: 'Sprites' },
     { path: '/stats', label: 'Stats' },
     { path: '/news', label: 'News' },
-    { path: '/admin', label: 'Admin' },
   ];
 }

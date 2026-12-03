@@ -1,7 +1,8 @@
 import { DatePipe } from '@angular/common';
 import { httpResource } from '@angular/common/http';
 import { Component, computed, inject } from '@angular/core';
-import { Api, Shop as ShopData, ShopEntry, rarityClass } from '../api';
+import { Shop as ShopData, ShopEntry, rarityClass } from '../api';
+import { LocalData } from '../local-data';
 
 @Component({
   imports: [DatePipe],
@@ -57,7 +58,7 @@ import { Api, Shop as ShopData, ShopEntry, rarityClass } from '../api';
   `,
 })
 export default class Shop {
-  private api = inject(Api);
+  private localData = inject(LocalData);
   protected rarityClass = rarityClass;
   protected shop = httpResource<ShopData>(() => '/api/shop');
 
@@ -70,7 +71,7 @@ export default class Shop {
   });
 
   protected isOwned(e: ShopEntry) {
-    const owned = this.api.owned();
+    const owned = this.localData.owned();
     return e.itemIds.length > 0 && e.itemIds.every((id) => owned.has(id));
   }
 }
